@@ -19,14 +19,14 @@
 
 运行环境：Windows 10 2004 及以上，国服简体中文游戏，窗口模式，**1920×1080 游戏客户区**。
 
-1. 安装 **Python 3.11 64 位**，勾选 Python Launcher。
-2. 下载源码，双击 `start.bat`，首次启动会安装依赖。
+1. 打开 [最新版本下载](https://github.com/AnAntInGZ/StarRail-Currency-Coach/releases/latest)，下载 `Windows-x64-Setup.exe` 安装包。
+2. 双击安装并启动客户端，无需安装 Python。免安装使用可下载 `Portable.zip`，解压后运行程序。
 3. 在设置中点击“下载角色与装备识别素材”。
 4. 点击“开始陪玩”，切回游戏。需要随局查看时，开启“游戏悬浮窗”。
 
 也可以点击 **离线演示**，直接体验客户端。macOS 支持截图分析与离线演示。
 
-手动启动：
+从源码启动（需要 Python 3.11）：
 
 ```powershell
 py -3.11 -m venv .venv
@@ -63,7 +63,7 @@ py -3.11 -m venv .venv
 .venv\Scripts\python.exe tools/smoke_ocr.py
 ```
 
-双击 `build_windows.bat` 构建 Windows 客户端，也可从 [GitHub Actions](https://github.com/AnAntInGZ/StarRail-Currency-Coach/actions) 成功运行的 Artifacts 中下载构建产物。
+双击 `build_windows.bat` 构建 Windows 客户端。推送 `v主版本.次版本.修订号` 标签（如 `v0.1.1`）后，GitHub Actions 自动检查、打包并发布 GitHub Release，包含安装版、免安装版及 SHA256 校验文件。
 
 当前重点完善头像、装备与图鉴标记识别，以及 Windows 实机验证。决策采用路线匹配评分，暂未实现战斗模拟、刷新和升级规划；羁绊展示人数。详细实现和测试记录见 [开发说明](docs/client.md)。
 

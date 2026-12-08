@@ -19,14 +19,14 @@ A desktop companion for Honkai: Star Rail's Currency Wars. Reads the game screen
 
 Live capture requires Windows 10 version 2004 or later, the Chinese mainland game client in Simplified Chinese, windowed mode and a **1920×1080 game client area**. The companion UI is in Simplified Chinese.
 
-1. Install **64-bit Python 3.11** with the Python Launcher.
-2. Download the source and double-click `start.bat`. Dependencies install on first launch.
+1. Open the [latest release](https://github.com/AnAntInGZ/StarRail-Currency-Coach/releases/latest) and download the `Windows-x64-Setup.exe` installer.
+2. Install and launch the client. Python is included. For portable use, download and extract `Portable.zip`.
 3. Download character and equipment recognition assets in Settings.
 4. Click **开始陪玩**, return to the game and optionally enable the floating window.
 
 Click **离线演示** to explore the client without a game session. macOS supports screenshot analysis and the offline demo.
 
-Manual launch:
+Run from source with Python 3.11:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -60,7 +60,7 @@ Use `--game-version 4.7` to check a specific game version against the library.
 .venv\Scripts\python.exe tools/smoke_ocr.py
 ```
 
-Run `build_windows.bat` to build the Windows client, or download artifacts from a successful [GitHub Actions run](https://github.com/AnAntInGZ/StarRail-Currency-Coach/actions).
+Run `build_windows.bat` to build the Windows client. Pushing a version tag such as `v0.1.1` runs checks and publishes a GitHub Release with a Windows installer, portable archive and SHA256 checksums.
 
 Current development focuses on portrait, equipment and collection-marker recognition, plus Windows gameplay validation. Decisions use route-matching scores; battle simulation, reroll and leveling plans are not implemented yet. Bonds are displayed as character counts. See [development notes](docs/client.md) for implementation and test records.
 

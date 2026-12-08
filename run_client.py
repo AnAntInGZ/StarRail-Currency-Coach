@@ -1,4 +1,4 @@
-from currency_assistant.ui import launch
+from currency_assistant.__main__ import main
 
 if __name__ == '__main__':
-    launch()
+    main()
