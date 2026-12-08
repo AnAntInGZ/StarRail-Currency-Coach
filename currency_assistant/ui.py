@@ -101,7 +101,7 @@ class Window(QMainWindow):
         self.overlay=Overlay()
         root=QWidget();self.setCentralWidget(root);layout=QVBoxLayout(root);layout.setContentsMargins(28,24,28,20);layout.setSpacing(18)
         header=QHBoxLayout();title=QLabel('货币战争助手');title.setStyleSheet('font-size:26px;font-weight:700;color:#f1f5fa')
-        header.addWidget(title);badge=QLabel('ALPHA');badge.setObjectName('badge');header.addWidget(badge);header.addStretch();self.mode=QComboBox();self.mode.addItems(['胜率优先','收集优先']);header.addWidget(self.mode)
+        header.addWidget(title);header.addStretch();self.mode=QComboBox();self.mode.addItems(['胜率优先','收集优先']);header.addWidget(self.mode)
         self.route=QComboBox();self.route.setMinimumWidth(300);self.route.setMaximumWidth(380);header.addWidget(self.route);layout.addLayout(header)
         controls=QHBoxLayout()
         self.live=QPushButton('开始陪玩');self.file=QPushButton('导入截图');self.demo=QPushButton('离线演示');self.stop=QPushButton('停止');self.stop.setEnabled(False)
@@ -129,24 +129,21 @@ class Window(QMainWindow):
         self.history=QTextBrowser();self.tabs.addTab(self.history,'对局记录')
         self.raw=QTextBrowser();self.tabs.addTab(self.raw,'识别详情')
         settings=QWidget();sl=QVBoxLayout(settings)
-        self.version=QComboBox();self.version.addItem('游戏版本尚未确认',None);self.version.addItem(self.library['version'],self.library['version'])
-        self.experimental=QCheckBox('允许实验策略（规则可计算，未经过实战胜率验证）')
-        sl.addWidget(QLabel('当前游戏版本'));sl.addWidget(self.version);sl.addWidget(self.experimental)
-        self.sync=QPushButton('同步候选阵容与版本数据');self.assets=QPushButton('下载角色与装备识别素材')
+        self.version=QLabel('阵容库版本 '+self.library['version']);sl.addWidget(self.version)
+        self.sync=QPushButton('同步阵容与版本数据');self.assets=QPushButton('下载角色与装备识别素材')
         sl.addWidget(self.sync);sl.addWidget(self.assets)
-        self.settings_note=QLabel('Windows 国服简体中文，1920×1080 客户区。\n推理在本地完成；同步数据及首次模型下载需要联网。\n未知状态会暂停依赖该状态的建议，不需要手动录入阵容。')
+        self.settings_note=QLabel('Windows 国服简体中文，1920×1080 客户区。\n推理在本地完成；同步数据及首次模型下载需要联网。')
         self.settings_note.setWordWrap(True);sl.addWidget(self.settings_note);sl.addStretch();self.tabs.addTab(settings,'设置')
         self.setStyleSheet(STYLE)
         self.overlay.setStyleSheet(STYLE)
         for browser in (self.advice,self.routes,self.history,self.raw,self.overlay.text):
             browser.document().setDefaultStyleSheet(DOCUMENT_STYLE)
             browser.setFrameShape(QFrame.Shape.NoFrame)
-        self.history.setPlaceholderText('确认局面后，对局记录会显示在这里。')
+        self.history.setPlaceholderText('开始陪玩后，在这里查看对局记录。')
         self.raw.setPlaceholderText('读取截图或游戏画面后，可在这里查看识别结果。')
         self.live.clicked.connect(lambda:self.start());self.file.clicked.connect(self.open_image);self.stop.clicked.connect(self.stop_reading)
         self.demo.clicked.connect(self.show_demo);self.export.clicked.connect(self.save_session);self.floating.toggled.connect(self.toggle_overlay)
         self.mode.currentIndexChanged.connect(self.render);self.route.currentIndexChanged.connect(self.render)
-        self.version.currentIndexChanged.connect(self.render);self.experimental.toggled.connect(self.render)
         self.sync.clicked.connect(lambda:self.run_job(sync_library,self.synced));self.assets.clicked.connect(lambda:self.run_job(lambda:download_assets(self.library),self.assets_done))
         self.timer=QTimer(self);self.timer.timeout.connect(self.expire);self.timer.start(500)
         self.refresh_library();self.restore_settings();self.render()
@@ -159,7 +156,7 @@ class Window(QMainWindow):
             for s in r['stages']:
                 parts.append('<h3>'+{'Early':'前期','Middle':'中期','Final':'成型'}.get(s['phase'],s['phase'])+'</h3>')
                 for zone in ('前台','后台'):parts.append('<p>'+zone+'：'+html.escape('、'.join(c['name']+' '+str(c['stars'])+'星' for c in s['cards'] if c['zone']==zone))+'</p>')
-            parts.append('<p>作者：'+html.escape(r['author'])+' · <a href="'+html.escape(r['source'],quote=True)+'">原攻略</a> · '+('已验证' if r['verified'] else '实验策略')+'</p>')
+            parts.append('<p>作者：'+html.escape(r['author'])+' · <a href="'+html.escape(r['source'],quote=True)+'">原攻略</a></p>')
         self.routes.setHtml(''.join(parts))
 
     def restore_settings(self):
@@ -167,7 +164,6 @@ class Window(QMainWindow):
             data=json.loads((user_dir()/'settings.json').read_text(encoding='utf-8'))
             self.mode.setCurrentIndex(data.get('mode',0))
         except (OSError,ValueError):pass
-        # 版本和实验策略每次启动重新确认，避免把旧选择当作新版本授权。
 
     def run_job(self,fn,callback):
         if self.worker and self.worker.isRunning() or self.job and self.job.isRunning():return
@@ -179,9 +175,9 @@ class Window(QMainWindow):
         self.sync.setEnabled(True);self.assets.setEnabled(True);self.live.setEnabled(True)
 
     def synced(self,pack):
-        self.library=pack;self.state=None;self.session=[];self.experimental.setChecked(False)
-        self.version.clear();self.version.addItem('游戏版本尚未确认',None);self.version.addItem(pack['version'],pack['version'])
-        self.refresh_library();self.render();self.status.setText(f"已同步 {len(pack['routes'])} 条候选阵容；版本或内容更新后需重新确认策略。")
+        self.library=pack;self.state=None;self.session=[]
+        self.version.setText('阵容库版本 '+pack['version'])
+        self.refresh_library();self.render();self.status.setText(f"已同步 {len(pack['routes'])} 条阵容。")
 
     def assets_done(self,result):self.status.setText(f"识别素材就绪：{result['downloaded']}/{result['total']}；重新开始陪玩后加载。")
 
@@ -193,7 +189,7 @@ class Window(QMainWindow):
     def start(self,path=None):
         if self.worker and self.worker.isRunning() or self.job and self.job.isRunning():return
         if not path and (not exclude_overlay(int(self.winId())) or self.floating.isChecked() and not exclude_overlay(int(self.overlay.winId()))):
-            self.failure('窗口排除失败，暂停采集以避免识别助手自身文字');return
+            self.failure('无法排除助手窗口，请重新启动采集');return
         self.state=None;self.session=[];self.render();self.live.setEnabled(False);self.file.setEnabled(False);self.demo.setEnabled(False);self.stop.setEnabled(True)
         self.sync.setEnabled(False);self.assets.setEnabled(False)
         self.worker=Reader(self.library,path);self.worker.result.connect(self.receive);self.worker.failed.connect(self.failure);self.worker.busy.connect(self.on_busy);self.worker.finished.connect(self.finished);self.worker.start()
@@ -211,9 +207,9 @@ class Window(QMainWindow):
             self.history.setPlainText('\n\n'.join(x['time']+' '+x['state']['page']+'\n'+'\n'.join(a['title'] for a in x['plan']['actions']) for x in self.session[-30:]))
 
     def show_demo(self):
-        self.worker=None;self.version.setCurrentIndex(1);self.experimental.setChecked(True)
+        self.worker=None
         self.route.setCurrentIndex(max(0,self.route.findData('6aeb0be0267945d9413ab4b3')))
-        self.receive(demo_state());self.status.setText('离线演示 · 模拟局面，不是当前游戏状态')
+        self.receive(demo_state());self.status.setText('离线演示 · 模拟局面')
 
     def render(self):
         if not self.state:
@@ -221,7 +217,7 @@ class Window(QMainWindow):
             self.metrics.setText('金币 —   生命 —   人口 —');fill(self.shop,[]);fill(self.board,[]);fill(self.target,[])
             self.advice.setHtml('<h2>准备开始</h2><p>读取游戏后，在这里查看当前操作、理由和下一步目标。</p>');self.overlay.text.setHtml('<h3>等待新的局面</h3>');return
         s=self.state
-        self.plan=recommend(s,self.library,'collect' if self.mode.currentIndex() else 'win',self.version.currentData(),self.experimental.isChecked(),self.route.currentData())
+        self.plan=recommend(s,self.library,'collect' if self.mode.currentIndex() else 'win',route_id=self.route.currentData())
         self.metrics.setText(f"金币 {s.get('gold','—')}　生命 {s.get('hp','—')}　人口 {'/'.join(map(str,s['capacity'])) if s.get('capacity') else '未知'}")
         for label,value in zip(self.metric_values,(s.get('gold'),s.get('hp'),'/'.join(map(str,s['capacity'])) if s.get('capacity') else None)):
             label.setText(str(value) if value is not None else '—')
@@ -229,11 +225,11 @@ class Window(QMainWindow):
         fill(self.board,[(u['zone'],u.get('index',0)+1,u.get('name'),'★'*u['stars'] if u.get('stars') else '未知','、'.join(u['equipment']) or '—' if u.get('equipment') is not None else '未知') for u in s['units']])
         fill(self.target,[(u['zone'],u.get('index',0)+1,u['name'],'★'*u['stars']) for u in self.plan['lineup'] or self.plan.get('target',[])])
         escape=html.escape;parts=[]
-        if self.plan['route']:parts.append('<h2>'+escape(self.plan['route']['title'])+'</h2><p>'+('实验策略 · ' if not self.plan['route']['verified'] else '')+'根据当前阶段比较候选，不代表胜率预测。</p>')
+        if self.plan['route']:parts.append('<h2>'+escape(self.plan['route']['title'])+'</h2>')
         for a in self.plan['actions']:parts.append('<h3>'+escape(a['title'])+'</h3><p>'+escape(a['reason'])+'</p>')
         for reason in self.plan['blocked']:parts.append('<p style="color:#e9b66f">'+escape(reason)+'</p>')
-        if self.plan['bonds']:parts.append('<p>推荐阵容羁绊人数：'+escape('、'.join(f'{k} {v}' for k,v in self.plan['bonds'].items()))+'（不推断触发档位）</p>')
-        for alt in self.plan.get('purchase_alternatives',[]):parts.append('<p>互斥备选：'+escape(alt['title'])+'</p>')
+        if self.plan['bonds']:parts.append('<p>羁绊人数：'+escape('、'.join(f'{k} {v}' for k,v in self.plan['bonds'].items()))+'</p>')
+        for alt in self.plan.get('purchase_alternatives',[]):parts.append('<p>购买备选：'+escape(alt['title'])+'</p>')
         for alt in self.plan['alternatives']:parts.append('<p>备选路线：'+escape(alt['title'])+' · 匹配分 '+str(alt['score'])+'</p>')
         content=''.join(parts) or '<p>当前没有可执行建议</p>'
         self.advice.setHtml(content);self.overlay.text.setHtml(('<p>演示数据</p>' if s.get('mode')=='演示数据' else '')+content)

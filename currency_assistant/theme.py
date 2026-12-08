@@ -4,7 +4,6 @@ STYLE = '''
 QWidget { background: #10151e; color: #dbe3ef; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 13px; }
 QLabel { background: transparent; }
 QLabel#muted { color: #8998ae; }
-QLabel#badge { color: #d9bb83; background: #2b2830; border-radius: 5px; padding: 4px 8px; font-size: 10px; font-weight: 600; }
 QLabel#sectionTitle { color: #eef2f9; font-size: 15px; font-weight: 600; }
 QLabel#status { color: #9aabc2; padding: 10px 14px; background: #18212d; border-radius: 8px; }
 QFrame#card { background: #19212d; border: 1px solid #283242; border-radius: 12px; }

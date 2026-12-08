@@ -1,4 +1,4 @@
-"""使用合成商店图验证真实 OCR 链路，不代表实机准确率。"""
+"""使用合成商店图检查 OCR 识别与状态稳定性。"""
 
 import json
 import sys
@@ -40,12 +40,11 @@ def main():
     assert not state['stable']
     gate.update(state)
     assert state['stable']
-    assert '版本' in analyzer.advise(state, None)[0]
     changed = analyzer.parse([])
     gate.update(changed)
     assert not changed['stable'] and not changed['offers']
     (destination / 'result.json').write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding='utf-8')
-    print(f"通过：真实 OCR 识别 5 张卡、5 个价格、金币；稳定门控和版本门控正常。耗时 {state['elapsed']} 秒。")
+    print(f"通过：真实 OCR 识别 5 张卡、5 个价格、金币；状态稳定性正常。耗时 {state['elapsed']} 秒。")
 
 
 if __name__ == '__main__':

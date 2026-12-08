@@ -1,16 +1,16 @@
-"""以可观察状态和阶段阵容为约束排序；分数不是胜率。"""
+"""按阶段阵容、持有角色与商店报价生成建议。"""
 from collections import Counter
 
 
-def recommend(state, library, mode='win', version=None, experimental=False, route_id=None):
+def recommend(state, library, mode='win', version=None, route_id=None):
     result={'actions':[], 'alternatives':[], 'lineup':[], 'bonds':{}, 'blocked':[], 'route':None}
-    if version != library['version']:
-        result['blocked'].append('游戏版本未确认或策略版本不匹配')
+    if version is not None and version != library['version']:
+        result['blocked'].append('游戏版本与阵容库不匹配，请同步数据')
     if not state.get('stable') or state.get('page') not in ('棋盘','商店'):
         result['blocked'].append('等待稳定的棋盘或商店画面')
-    routes=[r for r in library['routes'] if (r['verified'] or experimental) and (not route_id or r['id']==route_id)]
+    routes=[r for r in library['routes'] if not route_id or r['id']==route_id]
     if not routes:
-        result['blocked'].append('没有已验证策略；可在设置中显式开启实验策略')
+        result['blocked'].append('没有可用阵容，请同步阵容库')
     if result['blocked']:
         return result
     units=state.get('units',[])
@@ -35,7 +35,7 @@ def recommend(state, library, mode='win', version=None, experimental=False, rout
     def action(kind,title,reason,priority,**extra):
         result['actions'].append({'kind':kind,'title':title,'reason':reason,'priority':priority,**extra})
     if not complete:
-        result['blocked'].append('持有阵容或星级未完整确认，暂停买卖与换人；保留路线目标')
+        result['blocked'].append('正在识别阵容与星级，先查看目标阵容')
         result['target']=[{'name':c['name'],'zone':c['zone'],'stars':c['stars']} for c in stage['cards']]
     if complete and limit:
         # 同名只选星级最高的一张，避免重复上场虚增羁绊。
@@ -82,11 +82,11 @@ def recommend(state, library, mode='win', version=None, experimental=False, rout
             if any(u.get('zone')=='备战席' for u in team):
                 action('deploy','按推荐阵容补齐上场角色','优先阶段目标和星级，满足前台最多4人、后台最多6人；具体名单见棋盘。',85)
             if any(u['name'] not in names and u.get('zone')!='备战席' for u in known):
-                action('bench','将未入选的场上角色移至备战席','保留角色，不将换人自动解释成出售。',80)
+                action('bench','将未入选的场上角色移至备战席','腾出上场位置，角色留在备战席。',80)
             if any(next((p for p in result['lineup'] if p['name']==u['name']),{}).get('zone',u.get('zone'))!=u.get('zone') for u in team):
                 action('position','调整前后台位置','推荐站位采用当前阶段攻略，具体格位见推荐棋盘。',75)
         else:
-            result['blocked'].append('无法在当前可识别角色中组成合法前后台阵容')
+            result['blocked'].append('当前角色不足以组成前后台阵容')
     if complete:
         gold=state.get('gold')
         owned=Counter(u['name'] for u in known)
@@ -101,10 +101,10 @@ def recommend(state, library, mode='win', version=None, experimental=False, rout
             if any(u['name']==name and u['stars']>=required for u in known) and not collected:
                 continue
             if state.get('bench_free',0)<=0:
-                result['blocked'].append('备战席无已确认空位，暂不建议购买')
+                result['blocked'].append('备战席需要空位')
                 continue
             rank=100 if collected else 90 if name in targets and not owned[name] else 70
-            action('buy',f"购买第 {offer['slot']} 格「{name}」",'明确的新图鉴标记优先' if collected else f"{'补充当前阶段目标' if name in targets else '为后续阶段储备'}；花费{price}，购买后剩余{gold-price}。",rank,cost=price,slot=offer['slot'])
+            action('buy',f"购买第 {offer['slot']} 格「{name}」",'优先解锁新图鉴' if collected else f"{'补充当前阶段目标' if name in targets else '为后续阶段储备'}；花费{price}，购买后剩余{gold-price}。",rank,cost=price,slot=offer['slot'])
         # 只提示一笔购买，备选之间互斥，不把同一笔金币花两次。
         buys=sorted([a for a in result['actions'] if a['kind']=='buy'],key=lambda a:a['priority'],reverse=True)
         result['actions']=[a for a in result['actions'] if a['kind']!='buy']+buys[:1]
@@ -113,9 +113,9 @@ def recommend(state, library, mode='win', version=None, experimental=False, rout
             sale=[u for u in known if u.get('zone')=='备战席' and u['name'] not in all_targets and u['stars']==1 and u.get('equipment')==[] and u.get('equipment_complete',False)]
             if sale:
                 u=min(sale,key=lambda x:library['roles'][x['name']]['cost'])
-                action('sell',f"可出售备战席「{u['name']}」腾位",'该角色一星、装备为空，且不在当前路线任何阶段目标内；仅在决定坚持此路线时采用。',45)
+                action('sell',f"可出售备战席「{u['name']}」腾位",'该角色一星、无装备，当前路线不需要。',45)
         if gold is not None and not buys:
-            action('save','暂时保留金币','当前没有满足购买条件的目标卡；缺少完整商店概率和经验信息时，不盲目建议刷新或升级。',10)
+            action('save','暂时保留金币','当前没有可购买的目标卡。',10)
     inventory=Counter(state.get('inventory',[]))
     for u in known:
         if u['name'] not in targets or u.get('equipment') is None or not u.get('equipment_complete',False):

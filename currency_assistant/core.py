@@ -1,4 +1,4 @@
-"""识别可见文字；未出现的角色身份和装备不从历史画面推断。"""
+"""识别游戏画面中的文字、报价与数值。"""
 
 import json
 import re
@@ -116,30 +116,6 @@ class Analyzer:
                 "capacity": capacity, "stable": False,
                 "unknown": ["仅凭头像无法确认的角色", "图标星级", "装备归属", "账号收集历史"]}
 
-    def advise(self, state, version):
-        if version != self.catalog["version"]:
-            return ["当前版本未确认或与策略包不匹配，暂停路线建议。"]
-        if not state["stable"]:
-            return ["等待连续两次识别一致，暂不推荐操作。"]
-        if state["page"] == "未确认页面":
-            return ["尚未确认商店或棋盘页面，继续观察。"]
-        route = self.catalog["route"]
-        matching = [o for o in state["offers"] if o["name"] in route["priority"]]
-        matching.sort(key=lambda o: route["priority"].index(o["name"]))
-        if not matching:
-            return ["当前未识别到这条路线的目标卡；不会据此建议刷新或出售。"]
-        advice = []
-        for offer in matching:
-            name = offer["name"]
-            price = offer["price"]
-            if price is None or state["gold"] is None:
-                cost = "价格或金币未确认"
-            elif price > state["gold"]:
-                cost = "当前金币不足"
-            else:
-                cost = f"显示价格 {price}，当前金币足够"
-            advice.append(f"第 {offer['slot']} 格 {name}：{cost}。属于候选路线；持有数量、星级未确认，暂不下购买结论。")
-        return advice
 
 
 class Stability:

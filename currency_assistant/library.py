@@ -1,4 +1,4 @@
-"""版本化策略库。下载候选与启用候选是两个独立操作。"""
+"""加载、同步和校验版本化阵容库。"""
 import hashlib
 import json
 import os

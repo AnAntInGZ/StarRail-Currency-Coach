@@ -2,31 +2,31 @@
 
 [简体中文](README.md) | **English**
 
-A local desktop companion for Honkai: Star Rail's Currency Wars. It observes the game through OCR and image matching, then displays team, shop, deployment, equipment and positioning suggestions in a desktop client and an optional floating window. You perform every game action yourself.
+A desktop companion for Honkai: Star Rail's Currency Wars. Reads the game screen and offers shop, deployment, equipment and positioning suggestions in a desktop client and floating window.
 
-> **Alpha:** the client and decision pipeline are implemented, but Windows gameplay recognition accuracy and strategy performance have not been validated. The three bundled routes are experimental and require explicit opt-in. Unknown observations remain unknown; heuristic scores are not win probabilities.
-
-![Offline client demo](docs/assets/client.png)
+![Client demo](docs/assets/client.png)
 
 ## Features
 
-- Live dashboard: shop offers, gold, HP, capacity, observed units, bench and suggested deployment.
-- Rule-based decisions: staged route comparison, one primary purchase with mutually exclusive alternatives, deployment, positioning, conditional sales and equipment crafting.
-- Win-oriented and collection-oriented modes. Collection mode only prioritizes explicitly visible uncollected markers; it does not know account history.
-- Strategy library with early/mid/final stages, target stars, author attribution and source links.
-- Session history: up to 200 stable observations in memory, with explicit JSON export.
-- Background candidate-data synchronization and icon downloads; local inference during gameplay.
-- Screenshot analysis, clearly labeled offline demo, OCR inspection and floating suggestions.
+- Live dashboard with shop offers, gold, HP, capacity, deployed units and bench.
+- Team recommendations for early, middle and final stages, including purchases, swaps, positioning and equipment.
+- Win-oriented route matching and collection-oriented prioritization of visible new-collection markers.
+- Strategy library with target stars, equipment, author attribution, source links and online updates.
+- Session history of up to 200 stable observations, exportable as JSON.
+- Local RapidOCR and image matching, screenshot analysis and offline demo.
 
-## Windows setup
+## Getting started
 
-1. Install **64-bit Python 3.11**, including the Python Launcher.
-2. Download or clone the repository and double-click `start.bat`. Dependencies install on first launch; missing OCR models download on first analysis.
-3. Use the **Chinese mainland PC client, Simplified Chinese UI, windowed mode and a 1920×1080 client area**.
-4. In Settings, download character/equipment recognition assets, confirm the game version, and opt into experimental strategies if using bundled routes.
-5. Start the companion, return to the game and optionally enable the floating window.
+Live capture requires Windows 10 version 2004 or later, the Chinese mainland game client in Simplified Chinese, windowed mode and a **1920×1080 game client area**. The companion UI is in Simplified Chinese.
 
-Windows 10 version 2004 or later is required for live capture. macOS supports the desktop UI, screenshot analysis and demo, but not live game capture. This English README does **not** imply English game-interface support; the application UI currently uses Simplified Chinese.
+1. Install **64-bit Python 3.11** with the Python Launcher.
+2. Download the source and double-click `start.bat`. Dependencies install on first launch.
+3. Download character and equipment recognition assets in Settings.
+4. Click **开始陪玩**, return to the game and optionally enable the floating window.
+
+Click **离线演示** to explore the client without a game session. macOS supports screenshot analysis and the offline demo.
+
+Manual launch:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -34,45 +34,35 @@ py -3.11 -m venv .venv
 .venv\Scripts\python.exe -m currency_assistant
 ```
 
-Click **离线演示** (Offline demo) to try the full interface without running the game.
+## Strategies and decisions
 
-## Decision boundaries
+The bundled library contains three routes for **4.7 / S2**. Use the sync button in Settings to update the library; updates take effect immediately.
 
-The planner selects a stage by capacity, compares routes against owned units and offers, then uses dynamic programming to select and assign owned characters. It limits deployment to four front-line and six back-line characters and scores stage relevance, star levels and fewer moves. It does not simulate battles.
+The planner selects a stage by capacity and ranks routes using owned characters, stars and shop offers. Dynamic programming selects a lineup with up to four front-line and six back-line characters, accounting for stage targets and repositioning. Each observation produces one primary purchase and alternatives. Equipment suggestions use inventory, equipment slots and crafting materials.
 
-Purchases require confirmed identity, price, gold, owned-unit stars and bench space. At most one primary purchase is suggested per observation. Sales require a full bench, a one-star reserve unit with confirmed empty equipment, and no use in any stage of the selected route. Equipment and crafting suggestions require confirmed slots and materials.
-
-Missing information pauses dependent decisions. The planner does not assume one star, empty equipment or completed collection status. Visible bond counts are not presented as verified activation tiers.
+Recognition runs locally. Initial model and icon downloads and library updates use the network. Session observations stay in memory until exported. Assets and routes are cached in `%LOCALAPPDATA%\StarRailCurrencyCoach` on Windows and `~/.local/share/StarRailCurrencyCoach` elsewhere.
 
 ## CLI
 
 ```powershell
-.venv\Scripts\python.exe -m currency_assistant --image shop.png --game-version 4.7 --experimental --output result.json
-.venv\Scripts\python.exe -m currency_assistant --demo --mode collect --game-version 4.7 --experimental
+.venv\Scripts\python.exe -m currency_assistant --image shop.png --output result.json
+.venv\Scripts\python.exe -m currency_assistant --demo --mode collect
 .venv\Scripts\python.exe -m currency_assistant --sync
 .venv\Scripts\python.exe -m currency_assistant --download-assets
 ```
 
-## Data and privacy
+Use `--game-version 4.7` to check a specific game version against the library.
 
-Bundled data was retrieved on December 8, 2026 and is labeled **4.7 / S2**. Check the actual game version. Candidate data and icons are cached under `%LOCALAPPDATA%\StarRailCurrencyCoach` on Windows and `~/.local/share/StarRailCurrencyCoach` elsewhere. Observations stay in memory unless explicitly exported. Gameplay analysis does not use remote OCR or an LLM API.
-
-Syncing a route does not verify its effectiveness. New data is never automatically marked as validated.
-
-## Verification and packaging
+## Development and packaging
 
 ```powershell
 .venv\Scripts\python.exe tools/check_client.py
 .venv\Scripts\python.exe tools/smoke_ocr.py
 ```
 
-Checks cover actual OCR on a synthetic image, financial/bench/version gates, goal-dependent purchases, deployment constraints and offscreen UI behavior. They are not a substitute for Windows gameplay validation.
+Run `build_windows.bat` to build the Windows client, or download artifacts from a successful [GitHub Actions run](https://github.com/AnAntInGZ/StarRail-Currency-Coach/actions).
 
-Run `build_windows.bat` to package with PyInstaller. The Windows GitHub Actions workflow also checks and builds the client; after a successful run, download its artifact. A workflow definition alone is not evidence of a successful build.
-
-## Limitations
-
-Portrait cropping, animation, special units and dynamic layouts can prevent reliable identification. Star icons, equipment ownership and collection markers need more real-world validation. A shop may reuse a confirmed board snapshot for at most five seconds while gold remains unchanged; otherwise dependent decisions pause. Not every lineup or special mechanic is supported. Refresh/level-up recommendations are withheld when required economic data is missing. The 1–2 second update target is not a guarantee.
+Current development focuses on portrait, equipment and collection-marker recognition, plus Windows gameplay validation. Decisions use route-matching scores; battle simulation, reroll and leveling plans are not implemented yet. Bonds are displayed as character counts. See [development notes](docs/client.md) for implementation and test records.
 
 ## Stack and attribution
 
