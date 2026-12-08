@@ -38,7 +38,7 @@ Click **离线演示** (Offline demo) to try the full interface without running 
 
 ## Decision boundaries
 
-The planner selects a stage by capacity, compares routes against owned units and offers, then enumerates subsets of owned characters. It limits deployment to four front-line and six back-line characters and scores stage relevance, star levels and fewer moves. It does not simulate battles.
+The planner selects a stage by capacity, compares routes against owned units and offers, then uses dynamic programming to select and assign owned characters. It limits deployment to four front-line and six back-line characters and scores stage relevance, star levels and fewer moves. It does not simulate battles.
 
 Purchases require confirmed identity, price, gold, owned-unit stars and bench space. At most one primary purchase is suggested per observation. Sales require a full bench, a one-star reserve unit with confirmed empty equipment, and no use in any stage of the selected route. Equipment and crafting suggestions require confirmed slots and materials.
 

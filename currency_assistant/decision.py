@@ -1,6 +1,5 @@
 """以可观察状态和阶段阵容为约束排序；分数不是胜率。"""
 from collections import Counter
-from itertools import combinations, chain
 
 
 def recommend(state, library, mode='win', version=None, experimental=False, route_id=None):
@@ -47,26 +46,30 @@ def recommend(state, library, mode='win', version=None, experimental=False, rout
         def score(u):
             target=targets.get(u['name'])
             return 10*u['stars']+library['roles'][u['name']]['cost']*2+(35 if target else 0)+(15 if target and target['carry'] else 0)
-        pool=sorted(unique.values(),key=score,reverse=True)[:19]
+        pool=list(unique.values())
         count=min(limit,len(pool),10)
+        # 状态只记录前后台人数，每个角色至多处理一次，避免组合枚举随备战席指数增长。
+        choices={(0,0):(0,[])}
+        for u in pool:
+            next_choices=dict(choices)
+            position=library['roles'][u['name']]['position']
+            zones=[]
+            if position!='Back' or targets.get(u['name'],{}).get('zone')=='前台':zones.append('前台')
+            if position!='Front':zones.append('后台')
+            for (f,b),(value,placed) in choices.items():
+                for zone in zones:
+                    nf,nb=f+(zone=='前台'),b+(zone=='后台')
+                    if nf>4 or nb>6 or nf+nb>count:continue
+                    candidate=value+score(u)-(u.get('zone')!=zone)+(6 if targets.get(u['name'],{}).get('zone')==zone else 0)
+                    key=(nf,nb)
+                    if key not in next_choices or candidate>next_choices[key][0]:
+                        next_choices[key]=(candidate,placed+[(u,zone)])
+            choices=next_choices
+        valid=[(f+b,value,placed) for (f,b),(value,placed) in choices.items() if f>=1]
         best=None
-        # 只枚举当前持有角色，按前后台合法性约束选队；相同评分优先少移动。
-        for team in chain.from_iterable(combinations(pool,n) for n in range(count,0,-1)):
-            must_front=[u for u in team if library['roles'][u['name']]['position']=='Front']
-            must_back=[u for u in team if library['roles'][u['name']]['position']=='Back' and targets.get(u['name'],{}).get('zone')!='前台']
-            if len(must_front)>4 or len(must_back)>6:
-                continue
-            front=list(must_front)
-            flexible=[u for u in team if u not in must_front and u not in must_back]
-            flexible.sort(key=lambda u:(targets.get(u['name'],{}).get('zone')=='前台',u.get('zone')=='前台',score(u)),reverse=True)
-            needed=max(1 if team else 0,len(team)-6,len(front))
-            desired=min(4,max(needed,sum(targets.get(u['name'],{}).get('zone')=='前台' for u in team)))
-            front+=flexible[:max(0,desired-len(front))]
-            if not front or len(team)-len(front)>6:
-                continue
-            total=10000*len(team)+sum(score(u) for u in team)-sum(u.get('zone')!=('前台' if u in front else '后台') for u in team)
-            if best is None or total>best[0]:
-                best=(total,team,front)
+        if valid:
+            _,value,placed=max(valid,key=lambda item:(item[0],item[1]))
+            best=(value,[u for u,zone in placed],[u for u,zone in placed if zone=='前台'])
         if best:
             _,team,front=best
             for zone,group in [('前台',front),('后台',[u for u in team if u not in front])]:
