@@ -41,6 +41,8 @@ class Vision:
     def __init__(self, library):
         self.library=library
         self.details={}
+        marker_path=ROOT/'data/markers/new.png'
+        self.new_marker=cv2.imread(str(marker_path),cv2.IMREAD_GRAYSCALE) if marker_path.exists() else None
         self.templates={}
         for kind in ('roles','equipment'):
             entries=[]
@@ -115,6 +117,10 @@ class Vision:
                 x=367+269*(o['slot']-1)
                 labels=[t['text'] for t in state['tokens'] if x<=t['x']<=x+245 and 40<=t['y']<=280 and t['confidence']>=.9]
                 o['is_new']=any(t.strip() in ('未解锁','新图鉴') for t in labels)
+                if self.new_marker is not None:
+                    area=cv2.cvtColor(pixels[30:340,x:x+245],cv2.COLOR_RGB2GRAY)
+                    if area.shape[0]>=self.new_marker.shape[0] and area.shape[1]>=self.new_marker.shape[1]:
+                        o['is_new']=o['is_new'] or float(cv2.matchTemplate(area,self.new_marker,cv2.TM_CCOEFF_NORMED).max())>=.95
             return state
         back=self.back_row(pixels)
         centers=[('前台',i,x,405) for i,x in enumerate((745,888,1030,1173))]
