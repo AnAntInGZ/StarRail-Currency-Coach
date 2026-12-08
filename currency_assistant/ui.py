@@ -6,13 +6,14 @@ from pathlib import Path
 from PIL import Image
 from PySide6.QtCore import Qt,QThread,Signal,QTimer
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
-    QFileDialog,QTextBrowser,QCheckBox,QComboBox,QTabWidget,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter)
+    QFileDialog,QTextBrowser,QCheckBox,QComboBox,QTabWidget,QTableWidget,QTableWidgetItem,QHeaderView,QSplitter,QFrame)
 from .capture import capture_game,enable_dpi,exclude_overlay
 from .core import Analyzer,Stability,normalize
 from .library import load_library,sync_library,user_dir
 from .vision import Vision,Tracker,download_assets
 from .decision import recommend
 from .demo import demo_state
+from .theme import STYLE, DOCUMENT_STYLE
 
 
 class Reader(QThread):
@@ -69,7 +70,21 @@ def table(headers):
     widget=QTableWidget(0,len(headers));widget.setHorizontalHeaderLabels(headers)
     widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
     widget.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+    widget.verticalHeader().hide()
+    widget.verticalHeader().setDefaultSectionSize(32)
+    widget.setShowGrid(False)
+    widget.setAlternatingRowColors(True)
+    widget.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+    widget.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     return widget
+
+
+def panel(title, widget):
+    frame=QFrame();frame.setObjectName('card')
+    layout=QVBoxLayout(frame);layout.setContentsMargins(16,12,16,12);layout.setSpacing(8)
+    label=QLabel(title);label.setObjectName('sectionTitle')
+    layout.addWidget(label);layout.addWidget(widget)
+    return frame
 
 
 def fill(widget,rows):
@@ -82,26 +97,33 @@ class Window(QMainWindow):
     def __init__(self):
         super().__init__();self.library=load_library();self.worker=None;self.job=None;self.state=None;self.plan=None
         self.last_result=0;self.session=[]
-        self.setWindowTitle('StarRail Currency Coach · 货币战争助手');self.resize(1180,800)
+        self.setWindowTitle('StarRail Currency Coach · 货币战争助手');self.resize(1280,900);self.setMinimumSize(1060,760)
         self.overlay=Overlay()
-        root=QWidget();self.setCentralWidget(root);layout=QVBoxLayout(root);layout.setContentsMargins(22,18,22,18)
-        header=QHBoxLayout();title=QLabel('货币战争助手');title.setStyleSheet('font-size:26px;font-weight:700;color:#f2d29b')
-        header.addWidget(title);header.addStretch();self.mode=QComboBox();self.mode.addItems(['胜率优先','收集优先']);header.addWidget(self.mode)
-        self.route=QComboBox();self.route.setMinimumWidth(240);header.addWidget(self.route);layout.addLayout(header)
+        root=QWidget();self.setCentralWidget(root);layout=QVBoxLayout(root);layout.setContentsMargins(28,24,28,20);layout.setSpacing(18)
+        header=QHBoxLayout();title=QLabel('货币战争助手');title.setStyleSheet('font-size:26px;font-weight:700;color:#f1f5fa')
+        header.addWidget(title);badge=QLabel('ALPHA');badge.setObjectName('badge');header.addWidget(badge);header.addStretch();self.mode=QComboBox();self.mode.addItems(['胜率优先','收集优先']);header.addWidget(self.mode)
+        self.route=QComboBox();self.route.setMinimumWidth(300);self.route.setMaximumWidth(380);header.addWidget(self.route);layout.addLayout(header)
         controls=QHBoxLayout()
         self.live=QPushButton('开始陪玩');self.file=QPushButton('导入截图');self.demo=QPushButton('离线演示');self.stop=QPushButton('停止');self.stop.setEnabled(False)
         self.floating=QCheckBox('游戏悬浮窗');self.export=QPushButton('导出本局记录')
         for w in (self.live,self.file,self.demo,self.stop,self.floating,self.export):controls.addWidget(w)
-        controls.addStretch();layout.addLayout(controls)
-        self.status=QLabel('准备就绪 · 选择离线演示，或开始读取游戏');self.status.setWordWrap(True);layout.addWidget(self.status)
+        controls.addStretch();layout.addLayout(controls);self.live.setObjectName('primary');self.stop.setObjectName('quiet');self.export.setObjectName('quiet')
+        self.status=QLabel('准备就绪 · 选择离线演示，或开始读取游戏');self.status.setWordWrap(True);self.status.setObjectName('status');layout.addWidget(self.status)
         self.tabs=QTabWidget();layout.addWidget(self.tabs)
-        overview=QWidget();ov=QVBoxLayout(overview);self.metrics=QLabel('金币 —   生命 —   人口 —');self.metrics.setStyleSheet('font-size:20px;padding:12px')
-        self.metrics.setMaximumHeight(60);ov.addWidget(self.metrics);split=QSplitter();left=QWidget();ll=QVBoxLayout(left)
-        ll.addWidget(QLabel('当前商店'));self.shop=table(['格位','角色','价格','新图鉴']);ll.addWidget(self.shop)
-        ll.addWidget(QLabel('观察到的阵容'));self.board=table(['区域','位置','角色','星级','装备']);ll.addWidget(self.board)
-        right=QWidget();rl=QVBoxLayout(right);self.advice=QTextBrowser();rl.addWidget(self.advice)
-        self.target=table(['推荐区域','位置','角色','星级']);rl.addWidget(self.target)
-        split.addWidget(left);split.addWidget(right);split.setSizes([550,550]);ov.addWidget(split)
+        overview=QWidget();ov=QVBoxLayout(overview);ov.setContentsMargins(0,18,0,0);ov.setSpacing(18)
+        metric_row=QHBoxLayout();metric_row.setSpacing(16);self.metric_values=[]
+        for name,color in [('金币','#e9c785'),('生命','#7ed8bf'),('人口','#a9bafb')]:
+            frame=QFrame();frame.setObjectName('card');box=QVBoxLayout(frame);box.setContentsMargins(20,14,20,14)
+            label=QLabel(name);label.setObjectName('muted');value=QLabel('—');value.setStyleSheet(f'font-size:30px;font-weight:600;color:{color}')
+            box.addWidget(label);box.addWidget(value);metric_row.addWidget(frame);self.metric_values.append(value)
+        self.metrics=QLabel();self.metrics.hide();ov.addLayout(metric_row)
+        split=QSplitter();split.setChildrenCollapsible(False);left=QWidget();ll=QVBoxLayout(left);ll.setContentsMargins(0,0,8,0);ll.setSpacing(16)
+        self.shop=table(['格位','角色','价格','图鉴']);ll.addWidget(panel('当前商店',self.shop),2)
+        self.board=table(['区域','位置','角色','星级','装备']);ll.addWidget(panel('场上与备战席',self.board),3)
+        right=QWidget();rl=QVBoxLayout(right);rl.setContentsMargins(8,0,0,0);rl.setSpacing(16)
+        self.advice=QTextBrowser();rl.addWidget(panel('下一步建议',self.advice),1)
+        self.target=table(['区域','位置','角色','星级']);rl.addWidget(panel('推荐上场',self.target),1)
+        split.addWidget(left);split.addWidget(right);split.setSizes([610,570]);ov.addWidget(split)
         self.tabs.addTab(overview,'实时局面')
         self.routes=QTextBrowser();self.routes.setOpenExternalLinks(True);self.tabs.addTab(self.routes,'阵容库')
         self.history=QTextBrowser();self.tabs.addTab(self.history,'对局记录')
@@ -114,8 +136,13 @@ class Window(QMainWindow):
         sl.addWidget(self.sync);sl.addWidget(self.assets)
         self.settings_note=QLabel('Windows 国服简体中文，1920×1080 客户区。\n推理在本地完成；同步数据及首次模型下载需要联网。\n未知状态会暂停依赖该状态的建议，不需要手动录入阵容。')
         self.settings_note.setWordWrap(True);sl.addWidget(self.settings_note);sl.addStretch();self.tabs.addTab(settings,'设置')
-        self.setStyleSheet('''QWidget{background:#141b27;color:#e4eaf3;font-size:14px} QPushButton,QComboBox{background:#27354b;border:1px solid #40536e;padding:8px;border-radius:5px} QPushButton:disabled{color:#748092} QTextBrowser,QTableWidget{background:#1b2535;border:none;padding:7px} QHeaderView::section{background:#25344a;padding:8px;border:0} QTabBar::tab{padding:12px 24px;background:#1b2535} QTabBar::tab:selected{background:#35445a;color:#f2d29b}''')
-        self.overlay.setStyleSheet(self.styleSheet())
+        self.setStyleSheet(STYLE)
+        self.overlay.setStyleSheet(STYLE)
+        for browser in (self.advice,self.routes,self.history,self.raw,self.overlay.text):
+            browser.document().setDefaultStyleSheet(DOCUMENT_STYLE)
+            browser.setFrameShape(QFrame.Shape.NoFrame)
+        self.history.setPlaceholderText('确认局面后，对局记录会显示在这里。')
+        self.raw.setPlaceholderText('读取截图或游戏画面后，可在这里查看识别结果。')
         self.live.clicked.connect(lambda:self.start());self.file.clicked.connect(self.open_image);self.stop.clicked.connect(self.stop_reading)
         self.demo.clicked.connect(self.show_demo);self.export.clicked.connect(self.save_session);self.floating.toggled.connect(self.toggle_overlay)
         self.mode.currentIndexChanged.connect(self.render);self.route.currentIndexChanged.connect(self.render)
@@ -190,14 +217,17 @@ class Window(QMainWindow):
 
     def render(self):
         if not self.state:
+            for value in self.metric_values:value.setText('—')
             self.metrics.setText('金币 —   生命 —   人口 —');fill(self.shop,[]);fill(self.board,[]);fill(self.target,[])
             self.advice.setHtml('<h2>准备开始</h2><p>读取游戏后，在这里查看当前操作、理由和下一步目标。</p>');self.overlay.text.setHtml('<h3>等待新的局面</h3>');return
         s=self.state
         self.plan=recommend(s,self.library,'collect' if self.mode.currentIndex() else 'win',self.version.currentData(),self.experimental.isChecked(),self.route.currentData())
         self.metrics.setText(f"金币 {s.get('gold','—')}　生命 {s.get('hp','—')}　人口 {'/'.join(map(str,s['capacity'])) if s.get('capacity') else '未知'}")
+        for label,value in zip(self.metric_values,(s.get('gold'),s.get('hp'),'/'.join(map(str,s['capacity'])) if s.get('capacity') else None)):
+            label.setText(str(value) if value is not None else '—')
         fill(self.shop,[(o['slot'],o.get('name'),o.get('price'),'未解锁' if o.get('is_new') else '未确认') for o in s['offers']])
-        fill(self.board,[(u['zone'],u.get('index',0)+1,u.get('name'),u.get('stars'),'、'.join(u['equipment']) if u.get('equipment') is not None else '未知') for u in s['units']])
-        fill(self.target,[(u['zone'],u.get('index',0)+1,u['name'],u['stars']) for u in self.plan['lineup'] or self.plan.get('target',[])])
+        fill(self.board,[(u['zone'],u.get('index',0)+1,u.get('name'),'★'*u['stars'] if u.get('stars') else '未知','、'.join(u['equipment']) or '—' if u.get('equipment') is not None else '未知') for u in s['units']])
+        fill(self.target,[(u['zone'],u.get('index',0)+1,u['name'],'★'*u['stars']) for u in self.plan['lineup'] or self.plan.get('target',[])])
         escape=html.escape;parts=[]
         if self.plan['route']:parts.append('<h2>'+escape(self.plan['route']['title'])+'</h2><p>'+('实验策略 · ' if not self.plan['route']['verified'] else '')+'根据当前阶段比较候选，不代表胜率预测。</p>')
         for a in self.plan['actions']:parts.append('<h3>'+escape(a['title'])+'</h3><p>'+escape(a['reason'])+'</p>')
